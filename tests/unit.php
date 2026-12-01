@@ -55,6 +55,7 @@ function assertSameValue($expected, $actual, $description)
 }
 
 $publicLink = 'https://free.19.dl.wsfiles.cz/1/abc/1/token/file.mkv';
+$vipLink = 'https://vip.19.dl.wsfiles.cz/1/abc/1/token/file.mkv';
 $shareUrl = 'https://webshare.cz/#/file/Abc123/';
 
 $tests = [
@@ -78,8 +79,10 @@ $tests = [
 			'file_link' => [response('OK', ['link' => $publicLink])],
 		]);
 		assertSameValue([DOWNLOAD_URL => $publicLink], $client->GetDownloadInfo(), 'Public file result');
+		assertSameValue(['file_link'], array_column($client->requests, 'action'), 'Anonymous request sequence');
 		assertSameValue('file_download', $client->requests[0]['data']['download_type'], 'Download type');
 		assertSameValue(1, $client->requests[0]['data']['force_https'], 'HTTPS flag');
+		assertSameValue(false, isset($client->requests[0]['data']['wst']), 'Anonymous request must not send a token');
 	},
 	'unsupported URL reports the Download Station error' => function () {
 		$client = new TestWebshareClient('https://example.com/file/Abc123', '', '', []);
@@ -91,17 +94,56 @@ $tests = [
 		]);
 		assertSameValue([DOWNLOAD_ERROR => ERR_FILE_NO_EXIST], $client->GetDownloadInfo(), 'Unavailable file result');
 	},
-	'account fallback retries file link with the API token' => function () use ($shareUrl, $publicLink) {
+	'configured account authenticates before requesting a file link' => function () use ($shareUrl, $vipLink) {
 		$client = new TestWebshareClient($shareUrl, 'test@example.com', 'secret', [
-			'file_link' => [
-				response('FATAL', ['code' => 'FILE_LINK_FATAL_6']),
-				response('OK', ['link' => $publicLink]),
-			],
 			'salt' => [response('OK', ['salt' => 'testsalt'])],
 			'login' => [response('OK', ['token' => 'test-token'])],
+			'file_link' => [response('OK', ['link' => $vipLink])],
 		]);
-		assertSameValue([DOWNLOAD_URL => $publicLink], $client->GetDownloadInfo(), 'Authenticated fallback result');
-		assertSameValue('test-token', $client->requests[3]['data']['wst'], 'Authenticated request token');
+		assertSameValue([DOWNLOAD_URL => $vipLink], $client->GetDownloadInfo(), 'Authenticated download result');
+		assertSameValue(['salt', 'login', 'file_link'], array_column($client->requests, 'action'), 'Authenticated request sequence');
+		assertSameValue('test-token', $client->requests[2]['data']['wst'], 'Authenticated request token');
+		assertSameValue('file_download', $client->requests[2]['data']['download_type'], 'Authenticated download type');
+		assertSameValue(1, $client->requests[2]['data']['force_https'], 'Authenticated HTTPS flag');
+	},
+	'configured account login failure does not fall back to an anonymous download' => function () use ($shareUrl, $publicLink) {
+		$client = new TestWebshareClient($shareUrl, 'test@example.com', 'wrong-secret', [
+			'salt' => [response('OK', ['salt' => 'testsalt'])],
+			'login' => [response('FATAL', ['code' => 'LOGIN_FATAL_1'])],
+			'file_link' => [response('OK', ['link' => $publicLink])],
+		]);
+		assertSameValue([DOWNLOAD_ERROR => LOGIN_FAIL], $client->GetDownloadInfo(), 'Failed login must fail download');
+		assertSameValue(['salt', 'login'], array_column($client->requests, 'action'), 'Failed login must not call file_link');
+	},
+	'configured account unavailable file does not retry anonymously' => function () use ($shareUrl, $publicLink) {
+		$client = new TestWebshareClient($shareUrl, 'test@example.com', 'secret', [
+			'salt' => [response('OK', ['salt' => 'testsalt'])],
+			'login' => [response('OK', ['token' => 'test-token'])],
+			'file_link' => [
+				response('FATAL', ['code' => 'FILE_LINK_FATAL_1']),
+				response('OK', ['link' => $publicLink]),
+			],
+		]);
+		assertSameValue([DOWNLOAD_ERROR => ERR_FILE_NO_EXIST], $client->GetDownloadInfo(), 'Unavailable authenticated file result');
+		assertSameValue(['salt', 'login', 'file_link'], array_column($client->requests, 'action'), 'Authenticated failure must not retry anonymously');
+		assertSameValue('test-token', $client->requests[2]['data']['wst'], 'Authenticated file_link token');
+	},
+	'verify without credentials fails without calling the API' => function () use ($shareUrl) {
+		$client = new TestWebshareClient($shareUrl, '', '', []);
+		assertSameValue(LOGIN_FAIL, $client->Verify(), 'Missing credentials verification');
+		assertSameValue([], $client->requests, 'Missing credentials must not call the API');
+	},
+	'verify followed by download reuses the session token' => function () use ($shareUrl, $vipLink) {
+		$client = new TestWebshareClient($shareUrl, 'test@example.com', 'secret', [
+			'salt' => [response('OK', ['salt' => 'testsalt'])],
+			'login' => [response('OK', ['token' => 'test-token'])],
+			'user_data' => [response('OK', ['vip' => '1'])],
+			'file_link' => [response('OK', ['link' => $vipLink])],
+		]);
+		assertSameValue(USER_IS_PREMIUM, $client->Verify(), 'Premium account verification');
+		assertSameValue([DOWNLOAD_URL => $vipLink], $client->GetDownloadInfo(), 'Authenticated download after verify');
+		assertSameValue(['salt', 'login', 'user_data', 'file_link'], array_column($client->requests, 'action'), 'Session token reuse sequence');
+		assertSameValue('test-token', $client->requests[3]['data']['wst'], 'Reused session token');
 	},
 	'free account verification succeeds' => function () use ($shareUrl) {
 		$client = new TestWebshareClient($shareUrl, 'test@example.com', 'secret', [

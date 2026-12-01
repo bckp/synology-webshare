@@ -2,9 +2,9 @@
 	"name": "Webshare.cz",
 	"hostprefix": "webshare.cz",
 	"displayname": "Webshare.cz",
-	"version": "26.10",
+	"version": "26.10.1",
 	"authentication": "yes",
 	"module": "webshare.php",
 	"class": "SynoFileHostingWebshare",
-	"description": "Webshare files; account is required for private files"
+	"description": "Webshare files; account enables VIP speed and private files"
 }
