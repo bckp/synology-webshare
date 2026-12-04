@@ -115,6 +115,19 @@ $tests = [
 		assertSameValue([DOWNLOAD_ERROR => LOGIN_FAIL], $client->GetDownloadInfo(), 'Failed login must fail download');
 		assertSameValue(['salt', 'login'], array_column($client->requests, 'action'), 'Failed login must not call file_link');
 	},
+	'configured account retries after transient authentication failures' => function () use ($shareUrl, $vipLink) {
+		$client = new TestWebshareClient($shareUrl, 'test@example.com', 'secret', [
+			'salt' => [false, response('OK', ['salt' => 'testsalt'])],
+			'login' => [false, response('OK', ['token' => 'test-token'])],
+			'file_link' => [response('OK', ['link' => $vipLink])],
+		]);
+
+		assertSameValue([DOWNLOAD_ERROR => LOGIN_FAIL], $client->GetDownloadInfo(), 'Transient salt failure');
+		assertSameValue([DOWNLOAD_ERROR => LOGIN_FAIL], $client->GetDownloadInfo(), 'Transient login failure');
+		assertSameValue([DOWNLOAD_URL => $vipLink], $client->GetDownloadInfo(), 'Download succeeds after authentication recovers');
+		assertSameValue(['salt', 'salt', 'login', 'login', 'file_link'], array_column($client->requests, 'action'), 'Failed requests are retried and successful salt is reused');
+		assertSameValue('test-token', $client->requests[4]['data']['wst'], 'Recovered authentication token');
+	},
 	'configured account unavailable file does not retry anonymously' => function () use ($shareUrl, $publicLink) {
 		$client = new TestWebshareClient($shareUrl, 'test@example.com', 'secret', [
 			'salt' => [response('OK', ['salt' => 'testsalt'])],

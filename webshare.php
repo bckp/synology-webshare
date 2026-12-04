@@ -173,15 +173,11 @@ class SynoFileHostingWebshare
 	 */
 	protected function getSalt()
 	{
-		if ($this->salt === null) {
-			$this->salt = false;
+		if (!$this->salt) {
 			$response = $this->makeRequest('salt', [
 				'username_or_email' => $this->username,
 			]);
-
-			if ($response) {
-				$this->salt = $this->getXmlParam($response, 'salt');
-			}
+			$this->salt = $response ? $this->getXmlParam($response, 'salt') : false;
 		}
 
 		return $this->salt;
@@ -315,8 +311,7 @@ class SynoFileHostingWebshare
 	 */
 	protected function getToken()
 	{
-		if ($this->token === null) {
-			$this->token = false;
+		if (!$this->token) {
 			if (!$salt = $this->getSalt()) {
 				return false;
 			}
@@ -327,9 +322,7 @@ class SynoFileHostingWebshare
 				'keep_logged_in' => 0,
 			]);
 
-			if ($response) {
-				$this->token = $this->getXmlParam($response, 'token');
-			}
+			$this->token = $response ? $this->getXmlParam($response, 'token') : false;
 		}
 
 		return $this->token;

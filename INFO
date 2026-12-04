@@ -2,7 +2,7 @@
 	"name": "Webshare.cz",
 	"hostprefix": "webshare.cz",
 	"displayname": "Webshare.cz",
-	"version": "26.10.1",
+	"version": "26.12",
 	"authentication": "yes",
 	"module": "webshare.php",
 	"class": "SynoFileHostingWebshare",
