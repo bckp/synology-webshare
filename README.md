@@ -12,9 +12,10 @@ An unofficial Download Station plugin for downloading files from Webshare.cz.
 
 </div>
 
-The plugin resolves Webshare share links for Download Station. Public files work
-without an account; Webshare credentials are used only when a file requires
-authentication.
+The plugin resolves Webshare share links for Download Station. When Webshare
+credentials are configured, downloads authenticate first so VIP accounts receive
+full-speed links and access to private files; public files also work without an
+account.
 
 ## Compatibility
 
@@ -33,7 +34,9 @@ authentication.
 ### Optional account
 
 In **File Hosting**, select **Webshare.cz**, choose **Edit** and enter your
-Webshare username and password. Credentials are not required for public files.
+Webshare username and password. Configured credentials are used for all
+downloads (enabling VIP speeds and private files); public files still work
+without an account.
 
 ## Development
 
@@ -73,8 +76,9 @@ the plugin, verifies the archive contents and reproducibility, and publishes
 ## Česky
 
 Neoficiální doplněk pro Synology Download Station ke stahování souborů ze
-serveru Webshare.cz. Veřejné soubory fungují bez účtu; přihlašovací údaje se
-použijí pouze pro soubory, které je vyžadují.
+serveru Webshare.cz. Pokud jsou nastavené přihlašovací údaje, doplněk se při
+stahování nejprve přihlásí, aby VIP účty stahovaly plnou rychlostí a fungovaly i
+soukromé soubory; veřejné soubory lze stahovat i bez účtu.
 
 ### Instalace
 
@@ -85,5 +89,6 @@ použijí pouze pro soubory, které je vyžadují.
 ### Volitelný účet
 
 V seznamu **Hostování souborů** vyberte **Webshare.cz**, zvolte **Upravit** a
-zadejte uživatelské jméno a heslo k Webshare. Pro veřejně dostupné soubory účet
-není potřeba.
+zadejte uživatelské jméno a heslo k Webshare. Nastavené přihlašovací údaje se
+použijí pro všechna stahování (plná VIP rychlost a soukromé soubory); veřejně
+dostupné soubory fungují i bez účtu.

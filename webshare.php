@@ -68,12 +68,29 @@ class SynoFileHostingWebshare
 			return [DOWNLOAD_ERROR => ERR_NOT_SUPPORT_TYPE];
 		}
 
+		if ($this->hasCredentials() && !$this->getToken()) {
+			return [DOWNLOAD_ERROR => LOGIN_FAIL];
+		}
+
 		$link = $this->getDirectLink($ident);
 		if (!$link) {
 			return [DOWNLOAD_ERROR => ERR_FILE_NO_EXIST];
 		}
 
 		return [DOWNLOAD_URL => $link];
+	}
+
+	/**
+	 * Check whether account credentials were provided
+	 *
+	 * @return bool
+	 */
+	protected function hasCredentials()
+	{
+		return $this->username !== null
+			&& trim((string)$this->username) !== ''
+			&& $this->password !== null
+			&& (string)$this->password !== '';
 	}
 
 	/**
@@ -116,19 +133,18 @@ class SynoFileHostingWebshare
 	 */
 	protected function getDirectLink($ident)
 	{
-		// Public files can be resolved without an account. This is also useful when
-		// Download Station cannot verify an otherwise valid Webshare account.
-		$response = $this->makeRequest('file_link', $this->getFileLinkData($ident));
-		if ($response && ($link = $this->getXmlParam($response, 'link'))) {
-			return $link;
+		$data = $this->getFileLinkData($ident);
+
+		// Always authenticate when credentials are configured so Webshare returns
+		// VIP/account links instead of throttled anonymous free links.
+		if ($this->hasCredentials()) {
+			$token = $this->getToken();
+			if (!$token) {
+				return false;
+			}
+			$data['wst'] = $token;
 		}
 
-		// A login remains necessary for files that Webshare does not expose publicly.
-		if (empty($this->username) || empty($this->password) || !($token = $this->getToken())) {
-			return false;
-		}
-		$data = $this->getFileLinkData($ident);
-		$data['wst'] = $token;
 		$response = $this->makeRequest('file_link', $data);
 		return $response ? $this->getXmlParam($response, 'link') : false;
 	}
@@ -157,15 +173,11 @@ class SynoFileHostingWebshare
 	 */
 	protected function getSalt()
 	{
-		if ($this->salt === null) {
-			$this->salt = false;
+		if (!$this->salt) {
 			$response = $this->makeRequest('salt', [
 				'username_or_email' => $this->username,
 			]);
-
-			if ($response) {
-				$this->salt = $this->getXmlParam($response, 'salt');
-			}
+			$this->salt = $response ? $this->getXmlParam($response, 'salt') : false;
 		}
 
 		return $this->salt;
@@ -184,6 +196,9 @@ class SynoFileHostingWebshare
 		];
 		$url = self::API_URL . "/{$action}/";
 		$response = $this->request($url, $headers, $data);
+		if (!$response) {
+			return false;
+		}
 		$status = $this->getXmlParam($response, 'status');
 		return $status === 'OK' ? $response : false;
 	}
@@ -240,6 +255,7 @@ class SynoFileHostingWebshare
 				'method' => 'POST',
 				'header' => implode("\r\n", $headers),
 				'content' => http_build_query($data),
+				'user_agent' => DOWNLOAD_STATION_USER_AGENT,
 				'timeout' => 15,
 				'ignore_errors' => true,
 			],
@@ -273,6 +289,9 @@ class SynoFileHostingWebshare
 	 */
 	protected function getXmlParam($xml, $key)
 	{
+		if (!is_string($xml) || $xml === '') {
+			return false;
+		}
 		if (!class_exists('SimpleXMLElement')) {
 			return $this->getXmlParamFallback($xml, $key);
 		}
@@ -292,8 +311,7 @@ class SynoFileHostingWebshare
 	 */
 	protected function getToken()
 	{
-		if ($this->token === null) {
-			$this->token = false;
+		if (!$this->token) {
 			if (!$salt = $this->getSalt()) {
 				return false;
 			}
@@ -304,9 +322,7 @@ class SynoFileHostingWebshare
 				'keep_logged_in' => 0,
 			]);
 
-			if ($response) {
-				$this->token = $this->getXmlParam($response, 'token');
-			}
+			$this->token = $response ? $this->getXmlParam($response, 'token') : false;
 		}
 
 		return $this->token;
@@ -320,6 +336,10 @@ class SynoFileHostingWebshare
 	 */
 	public function Verify($ClearCookie = false)
 	{
+		if (!$this->hasCredentials()) {
+			return LOGIN_FAIL;
+		}
+
 		if (!$this->getSalt()) {
 			return LOGIN_FAIL;
 		}
