@@ -92,3 +92,7 @@ V seznamu **Hostování souborů** vyberte **Webshare.cz**, zvolte **Upravit** a
 zadejte uživatelské jméno a heslo k Webshare. Nastavené přihlašovací údaje se
 použijí pro všechna stahování (plná VIP rychlost a soukromé soubory); veřejně
 dostupné soubory fungují i bez účtu.
+
+## License
+
+[MITNC-1.0](LICENSE) covers the contributions controlled by Radovan Kepák and excludes Anthropic. Other authors’ MIT contributions remain under MIT. The license file includes both notices and explains their scope.
